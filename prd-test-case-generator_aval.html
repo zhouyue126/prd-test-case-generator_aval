@@ -1,0 +1,2278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PRD文档解析与测试用例生成工具 - 集成火山引擎</title>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <style>
+        /* 样式保持不变，与之前相同 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f5f7fa;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: flex;
+            min-height: 600px;
+        }
+
+        .input-section {
+            flex: 1;
+            padding: 30px;
+            border-right: 1px solid #eee;
+        }
+
+        .output-section {
+            flex: 1;
+            padding: 30px;
+            background-color: #f9f9f9;
+            overflow-y: auto;
+            max-height: 800px;
+        }
+
+        .section-title {
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            color: #444;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        textarea {
+            width: 100%;
+            height: 350px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            resize: vertical;
+            transition: border-color 0.3s;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.2);
+        }
+
+        .config-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+            border: 1px solid #e9ecef;
+        }
+
+        .config-section h4 {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 500;
+            color: #495057;
+        }
+
+        input[type="text"], input[type="password"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .button-group {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 12px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        button:hover {
+            background: #5a6fd8;
+        }
+
+        button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+        }
+
+        button.secondary {
+            background: #6c757d;
+        }
+
+        button.secondary:hover {
+            background: #5a6268;
+        }
+
+        .placeholder {
+            text-align: center;
+            color: #888;
+            padding: 40px;
+            font-style: italic;
+        }
+
+        .error-message {
+            background: #ffeaa7;
+            border: 1px solid #fdcb6e;
+            border-radius: 5px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .debug-info {
+            background: #e3f2fd;
+            border: 1px solid #90caf9;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 10px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+
+        .status-connected {
+            background-color: #00b894;
+        }
+
+        .status-disconnected {
+            background-color: #d63031;
+        }
+
+        /* 优化的表格样式 */
+        .test-cases-container {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .module-section {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+            overflow: hidden;
+        }
+
+        .module-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .module-count {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.9rem;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        .test-cases-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+            min-width: 800px;
+        }
+
+        .test-cases-table th {
+            background-color: #f8f9fa;
+            color: #495057;
+            padding: 14px 16px;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid #dee2e6;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            white-space: nowrap;
+        }
+
+        .test-cases-table td {
+            padding: 14px 16px;
+            border-bottom: 1px solid #e9ecef;
+            vertical-align: top;
+            transition: background-color 0.2s;
+        }
+
+        .test-cases-table tr:hover td {
+            background-color: #f8f9fa;
+        }
+
+        .test-case-id {
+            font-weight: 600;
+            color: #667eea;
+            text-align: center;
+            width: 50px;
+        }
+
+        .test-case-title {
+            font-weight: 600;
+            color: #212529;
+            min-width: 200px;
+        }
+
+        .preconditions-cell, .steps-cell, .expected-results-cell {
+            max-width: 300px;
+            min-width: 200px;
+        }
+
+        .preconditions-list, .steps-list, .expected-results-list {
+            margin: 0;
+            padding-left: 18px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .preconditions-list li, .steps-list li, .expected-results-list li {
+            margin-bottom: 6px;
+            line-height: 1.5;
+            word-break: break-word;
+        }
+
+        .steps-list {
+            list-style-type: decimal;
+        }
+
+        .preconditions-list, .expected-results-list {
+            list-style-type: disc;
+        }
+
+        .expandable-cell {
+            position: relative;
+        }
+
+        .expandable-cell .content-preview {
+            max-height: 100px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .expandable-cell .content-preview.expanded {
+            max-height: none;
+        }
+
+        .expandable-cell .expand-toggle {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 2px 8px;
+            font-size: 0.8rem;
+            color: #667eea;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px 0 0 0;
+        }
+
+        .stats {
+            background: #e8f5e9;
+            border: 1px solid #c8e6c9;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-around;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 10px;
+        }
+
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #2e7d32;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            color: #555;
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-size: 0.9rem;
+            border-top: 1px solid #eee;
+        }
+
+        /* 评测部分样式 */
+        .evaluation-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-top: 15px;
+            border: 1px solid #e9ecef;
+        }
+
+        .evaluation-section h4 {
+            margin-bottom: 10px;
+            color: #495057;
+        }
+
+        .evaluation-results {
+            margin-top: 20px;
+            padding: 15px;
+            background: white;
+            border-radius: 5px;
+            border: 1px solid #e9ecef;
+        }
+
+        .evaluation-metrics {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .metric {
+            flex: 1;
+            min-width: 150px;
+            text-align: center;
+            padding: 10px;
+            margin: 5px;
+            background: #f1f8ff;
+            border-radius: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .metric-label {
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .metric-bar {
+            height: 8px;
+            background: #e9ecef;
+            border-radius: 4px;
+            margin-top: 5px;
+            overflow: hidden;
+        }
+
+        .metric-fill {
+            height: 100%;
+            background: #667eea;
+            border-radius: 4px;
+        }
+
+        .improvement-suggestions {
+            margin-top: 15px;
+            padding: 10px;
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 5px;
+        }
+
+        .improvement-suggestions h5 {
+            margin-bottom: 8px;
+            color: #856404;
+        }
+
+        .improvement-suggestions ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .improvement-suggestions li {
+            margin-bottom: 5px;
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            font-size: 0.9rem;
+        }
+
+        .comparison-table th, .comparison-table td {
+            border: 1px solid #dee2e6;
+            padding: 8px 12px;
+            text-align: left;
+        }
+
+        .comparison-table th {
+            background-color: #f8f9fa;
+        }
+
+        .comparison-table .match-yes {
+            background-color: #d4edda;
+        }
+
+        .comparison-table .match-partial {
+            background-color: #fff3cd;
+        }
+
+        .comparison-table .match-no {
+            background-color: #f8d7da;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column;
+            }
+            
+            .input-section {
+                border-right: none;
+                border-bottom: 1px solid #eee;
+            }
+            
+            .button-group {
+                flex-direction: column;
+            }
+            
+            button {
+                width: 100%;
+            }
+            
+            .test-cases-table {
+                min-width: 600px;
+            }
+            
+            .preconditions-cell, .steps-cell, .expected-results-cell {
+                min-width: 150px;
+            }
+            
+            .evaluation-metrics {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>PRD文档解析与测试用例生成工具</h1>
+            <p class="subtitle">集成字节火山引擎大模型，智能生成结构化测试用例</p>
+        </header>
+        
+        <div class="main-content">
+            <div class="input-section">
+                <h2 class="section-title">PRD输入</h2>
+                <textarea id="prd-input" placeholder="请在此处粘贴您的PRD（产品需求文档）全文..."></textarea>
+                
+                <div class="config-section">
+                    <h4>火山引擎配置</h4>
+                    <div class="form-group">
+                        <label for="api-key">API Key</label>
+                        <input type="password" id="api-key" placeholder="请输入火山引擎API Key">
+                    </div>
+                    <div class="form-group">
+                        <label for="model-name">接入点ID</label>
+                        <input type="text" id="model-name" placeholder="以 ep- 开头的接入点ID" value="ep-20251202190006-r2wzn">
+                    </div>
+                    <div class="form-group">
+                        <label for="endpoint">API端点</label>
+                        <input type="text" id="endpoint" placeholder="API端点URL" value="https://ark.cn-beijing.volces.com">
+                    </div>
+                    <div class="status-indicator">
+                        <div class="status-dot status-disconnected" id="status-dot"></div>
+                        <span id="status-text">未连接</span>
+                    </div>
+                </div>
+                
+                <div class="evaluation-section">
+                    <h4>评测功能</h4>
+                    <div class="form-group">
+                        <label for="reference-cases">参考答案（JSON格式）</label>
+                        <textarea id="reference-cases" placeholder='请输入人工编写的参考答案，JSON格式如：[{"module":"模块名","title":"用例标题","preconditions":["条件1"],"steps":["步骤1"],"expectedResults":["结果1"]}]' rows="5"></textarea>
+                    </div>
+                    <div class="button-group">
+                        <button id="evaluate-btn" class="secondary">评测生成结果</button>
+                        <button id="load-sample-btn" class="secondary">加载示例答案</button>
+                        <button id="import-cases-btn" class="secondary">导入用例文件</button>
+                    </div>
+                </div>
+                
+                <div class="button-group">
+                    <button id="generate-btn">
+                        <span class="loading" id="loading-indicator" style="display: none;"></span>
+                        <span id="generate-text">生成测试用例</span>
+                    </button>
+                    <button id="clear-btn" class="secondary">清空内容</button>
+                    <button id="test-btn" class="secondary">测试连接</button>
+                    <button id="debug-btn" class="secondary">调试模式</button>
+                    <button id="export-btn" class="secondary">导出用例</button>
+                </div>
+                <input type="file" id="file-input" accept=".json,.xlsx,.xls" style="display: none;">
+            </div>
+            
+            <div class="output-section">
+                <h2 class="section-title">生成的测试用例</h2>
+                <div id="stats-container" style="display: none;"></div>
+                <div id="test-cases-container">
+                    <div class="placeholder">
+                        生成的测试用例将显示在这里...
+                    </div>
+                </div>
+                <!-- 移除evaluation-results元素，因为现在评测结果将在新窗口中显示 -->
+            </div>
+        </div>
+        
+        <footer>
+            <p>PRD文档解析与测试用例生成工具 &copy; 2023 | 集成字节火山引擎大模型</p>
+        </footer>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // DOM元素引用
+            const prdInput = document.getElementById('prd-input');
+            const generateBtn = document.getElementById('generate-btn');
+            const clearBtn = document.getElementById('clear-btn');
+            const testBtn = document.getElementById('test-btn');
+            const debugBtn = document.getElementById('debug-btn');
+            const exportBtn = document.getElementById('export-btn');
+            const evaluateBtn = document.getElementById('evaluate-btn');
+            const loadSampleBtn = document.getElementById('load-sample-btn');
+            const importCasesBtn = document.getElementById('import-cases-btn');
+            const testCasesContainer = document.getElementById('test-cases-container');
+            const statsContainer = document.getElementById('stats-container');
+            const apiKeyInput = document.getElementById('api-key');
+            const modelNameInput = document.getElementById('model-name');
+            const endpointInput = document.getElementById('endpoint');
+            const referenceCasesInput = document.getElementById('reference-cases');
+            const fileInput = document.getElementById('file-input');
+            const statusDot = document.getElementById('status-dot');
+            const statusText = document.getElementById('status-text');
+            const loadingIndicator = document.getElementById('loading-indicator');
+            const generateText = document.getElementById('generate-text');
+            
+            // 调试模式标志
+            let debugMode = false;
+            // 存储当前测试用例
+            let currentTestCases = [];
+            
+            // 示例PRD内容
+            const samplePRD = `2 功能说明
+2.1 账号登录
+2.1.1 业务流程
+1.用户打开登录网址进入登录页面；
+2.输入登录账号、密码、验证码进行登录；
+2.1.2 逻辑说明
+1.账号输入框：输入账号后显示清空操作按钮，点击清空按钮清空已输入的账号；账号为手机号
+2.密码输入框：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+3.验证码：验证码为4位随机的大写英文字母，单击验证码展示区域刷新验证码，验证码有效期为60秒；
+4.所有输入框获取焦点时提示文字消失且边框变为绿色，失去焦点时恢复原状；
+5.【登录】按钮：点击【登录】按钮时依次校验登录账号、密码、验证码，若某一项校验出问题则在对应输入框下方红字提醒用户错误原因，全部校验通过则成功登录并进入系统首页；
+6.【找回密码】按钮：点击【找回密码】按钮跳转至找回密码页面；
+7.账号首次成功登录时弹窗提示账号首次登录时需修改初始密码，点击【确定】按钮跳转至修改初始密码页面，初始密码修改后需要重新输入账号、密码、验证码进行登录；
+
+2.2 重置初始密码
+2.2.1 业务流程
+1.用户初次成功登录账号后弹窗提示用户修改初始密码；
+2.点击弹窗的【确定】按钮后页面跳转至重置初始密码页面；
+2.2.2 业务逻辑
+1.新密码输入框：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+2.确认密码：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+3.验证码：点击【获取验证码】按钮向登录账号绑定手机号发送6位随机数字验证码，验证码已发送后【获取验证码】按钮展示60秒倒计时，倒计时结束后恢复原状，验证码有效期为60秒；
+4.所有输入框获取焦点时提示文字消失且输入框边框变为绿色，失去焦点时恢复原状;
+5.【取消】按钮：点击【取消】按钮取消修改初始密码，返回至登录页面；
+6.【提交】按钮：点击【提交】按钮依次校验密码、验证码，若某一项校验出问题则在对应输入框下方红字提醒用户错误原因，全部校验通过则提示重置密码成功，然后返回至登录页面；
+7.新密码至少包括数字、小写字母、大写字母、特殊符号中的两种
+8.新密码长度需要为8-10位
+
+2.3 找回密码
+2.3.1 业务流程
+1.用户打开登录网址进入登录页面；
+2.忘记登录密码后在登录页面页面点击【找回密码】按钮进入找回密码页面；
+2.3.2 业务逻辑
+1.新密码输入框：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+2.确认密码：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+3.验证码：点击【获取验证码】按钮向登录账号绑定手机号发送6位随机数字验证码，验证码已发送后【获取验证码】按钮展示60秒倒计时，倒计时结束后恢复原状，验证码有效期为60秒；
+4.所有输入框获取焦点时提示文字消失且输入框边框变为绿色，失去焦点时恢复原状；
+5.【取消】按钮：点击【取消】按钮取消修改初始密码，返回至登录页面；
+6.【提交】按钮：点击【提交】按钮依次校验密码、验证码，若某一项校验出问题则在对应输入框下方红字提醒用户错误原因，全部校验通过则提示重置密码成功，然后返回至登录页面；
+
+2.4 修改密码
+2.4.1 业务流程
+1.用户成功登录账号；
+2.在我的页面选择修改密码进入修改密码页面；
+2.4.2 业务逻辑
+1.原密码输入框：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+2.新密码输入框：输入密码后显示密码明文查看按钮及清空按钮，鼠标按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+3.确认密码：输入密码后显示密码明文查看按钮及清空按钮， mouse按下明文查看按钮密码明文展示，鼠标松开后密文展示，点击清空按钮清空已输入密码；
+4.验证码：点击【获取验证码】按钮向登录账号绑定手机号发送6位随机数字验证码，验证码已发送后【获取验证码】按钮展示60秒倒计时，倒计时结束后恢复原状，验证码有效期为60秒；
+5.所有输入框获取焦点时提示文字消失且输入框边框变为绿色，失去焦点时恢复原状；
+6.【取消】按钮：点击【取消】按钮取消修改密码，返回至我的页面；
+7.【提交】按钮：点击【提交】按钮依次校验密码、验证码，若某一项校验出问题则在对应输入框下方红字提醒用户错误原因，全部校验通过则提示重置密码成功；`;
+
+            // 示例参考答案
+            const sampleReferenceCases = [
+                {
+                    "module": "账号登录",
+                    "title": "正确账号密码登录验证",
+                    "preconditions": ["系统已部署并正常运行", "存在有效的测试账号test@example.com/123456"],
+                    "steps": ["打开登录页面", "输入账号test@example.com", "输入密码123456", "输入正确验证码ABCD", "点击登录按钮"],
+                    "expectedResults": ["页面跳转到系统首页", "右上角显示当前登录用户名test"]
+                },
+                {
+                    "module": "账号登录",
+                    "title": "错误密码登录验证",
+                    "preconditions": ["系统已部署并正常运行", "存在有效的测试账号test@example.com/123456"],
+                    "steps": ["打开登录页面", "输入账号test@example.com", "输入错误密码654321", "输入正确验证码ABCD", "点击登录按钮"],
+                    "expectedResults": ["登录失败", "系统显示错误提示信息：用户名或密码错误"]
+                },
+                {
+                    "module": "账号登录",
+                    "title": "账号输入框功能验证",
+                    "preconditions": ["系统已部署并正常运行"],
+                    "steps": ["打开登录页面", "输入账号test@example.com", "点击账号输入框清空按钮"],
+                    "expectedResults": ["账号输入框内容被清空", "清空按钮消失"]
+                },
+                {
+                    "module": "重置初始密码",
+                    "title": "初次登录修改密码流程验证",
+                    "preconditions": ["系统已部署并正常运行", "用户初次登录成功"],
+                    "steps": ["确认修改密码弹窗", "点击确定按钮", "输入新密码Test123456", "确认新密码Test123456", "获取验证码123456", "输入验证码123456", "点击提交按钮"],
+                    "expectedResults": ["提示重置密码成功", "返回登录页面"]
+                }
+            ];
+
+            // 设置示例PRD内容
+            prdInput.value = samplePRD;
+            
+            // 火山引擎配置
+            let volcanoConfig = {
+                endpoint: endpointInput.value,
+                apiKey: apiKeyInput.value,
+                model: modelNameInput.value,
+                enabled: true
+            };
+            
+            // 更新配置
+            function updateConfig() {
+                volcanoConfig = {
+                    endpoint: endpointInput.value,
+                    apiKey: apiKeyInput.value,
+                    model: modelNameInput.value,
+                    enabled: true
+                };
+            }
+            
+            // 设置加载状态
+            function setLoading(isLoading) {
+                if (isLoading) {
+                    loadingIndicator.style.display = 'inline-block';
+                    generateText.textContent = '生成中...';
+                    generateBtn.disabled = true;
+                    testBtn.disabled = true;
+                } else {
+                    loadingIndicator.style.display = 'none';
+                    generateText.textContent = '生成测试用例';
+                    generateBtn.disabled = false;
+                    testBtn.disabled = false;
+                }
+            }
+            
+            // 更新连接状态
+            function updateConnectionStatus(connected) {
+                if (connected) {
+                    statusDot.className = 'status-dot status-connected';
+                    statusText.textContent = '已连接';
+                } else {
+                    statusDot.className = 'status-dot status-disconnected';
+                    statusText.textContent = '未连接';
+                }
+            }
+            
+            // 显示调试信息
+            function showDebugInfo(title, content) {
+                if (!debugMode) return;
+                
+                const debugHTML = `
+                    <div class="debug-info">
+                        <strong>${title}:</strong><br>
+                        ${typeof content === 'string' ? content : JSON.stringify(content, null, 2)}
+                    </div>
+                `;
+                testCasesContainer.innerHTML = debugHTML + testCasesContainer.innerHTML;
+            }
+            
+            // 生成测试用例
+            generateBtn.addEventListener('click', async function() {
+                const prdContent = prdInput.value.trim();
+                
+                if (!prdContent) {
+                    alert('请输入PRD内容');
+                    return;
+                }
+                
+                if (!volcanoConfig.apiKey) {
+                    alert('请输入火山引擎API Key');
+                    return;
+                }
+                
+                if (!volcanoConfig.model.startsWith('ep-')) {
+                    alert('请填写以 ep- 开头的接入点ID');
+                    return;
+                }
+                
+                setLoading(true);
+                
+                try {
+                    const testCases = await parsePRDAndGenerateTestCases(prdContent);
+                    currentTestCases = testCases; // 保存当前测试用例
+                    displayTestCases(testCases);
+                    updateConnectionStatus(true);
+                } catch (error) {
+                    console.error('生成测试用例失败:', error);
+                    testCasesContainer.innerHTML = `
+                        <div class="error-message">
+                            <h3>生成失败</h3>
+                            <p>错误信息: ${error.message}</p>
+                            <p>已启用降级方案生成基础测试用例</p>
+                        </div>
+                    `;
+                    updateConnectionStatus(false);
+                    
+                    // 使用降级方案
+                    const fallbackCases = fallbackTestCaseGeneration(prdContent);
+                    currentTestCases = fallbackCases; // 保存当前测试用例
+                    displayTestCases(fallbackCases);
+                } finally {
+                    setLoading(false);
+                }
+            });
+            
+            // 清空内容
+            clearBtn.addEventListener('click', function() {
+                prdInput.value = '';
+                testCasesContainer.innerHTML = '<div class="placeholder">生成的测试用例将显示在这里...</div>';
+                statsContainer.style.display = 'none';
+                currentTestCases = []; // 清空当前测试用例
+            });
+            
+            // 测试连接
+            testBtn.addEventListener('click', async function() {
+                updateConfig();
+                
+                if (!volcanoConfig.apiKey) {
+                    alert('请输入API Key');
+                    return;
+                }
+                
+                if (!volcanoConfig.model.startsWith('ep-')) {
+                    alert('请填写以 ep- 开头的接入点ID');
+                    return;
+                }
+                
+                setLoading(true);
+                testBtn.disabled = true;
+                
+                try {
+                    // 使用更简单的测试提示词，只要求返回简单文本
+                    const testPrompt = "请只回复两个字：成功";
+                    const response = await callVolcanoLLM(testPrompt, 5, true);
+                    
+                    showDebugInfo("测试连接响应", response);
+                    
+                    if (response && (response.includes('成功') || response.includes('连接成功'))) {
+                        updateConnectionStatus(true);
+                        alert('连接测试成功！API可以正常调用。');
+                    } else {
+                        throw new Error('API响应不符合预期，但连接可能正常');
+                    }
+                } catch (error) {
+                    console.error('连接测试失败:', error);
+                    updateConnectionStatus(false);
+                    alert('连接测试失败: ' + error.message);
+                } finally {
+                    setLoading(false);
+                    testBtn.disabled = false;
+                }
+            });
+            
+            // 调试模式
+            debugBtn.addEventListener('click', function() {
+                debugMode = !debugMode;
+                debugBtn.textContent = debugMode ? '关闭调试' : '调试模式';
+                debugBtn.style.background = debugMode ? '#ff6b6b' : '#6c757d';
+                alert(debugMode ? '调试模式已开启，将显示API返回的原始数据' : '调试模式已关闭');
+            });
+            
+            // 导出测试用例
+            exportBtn.addEventListener('click', function() {
+                if (currentTestCases.length === 0) {
+                    alert('请先生成测试用例');
+                    return;
+                }
+                
+                // 导出为Excel文件
+                exportToExcel(currentTestCases);
+            });
+            
+            // 评测生成结果 - 修复后的版本
+            evaluateBtn.addEventListener('click', function() {
+                console.log("评测按钮被点击");  // 1. 增加了调试信息输出
+
+                // 确保当前测试用例不为空
+                if (currentTestCases.length === 0) {
+                    alert('请先生成测试用例');
+                    return;
+                }
+
+                const referenceCasesText = referenceCasesInput.value.trim();
+                if (!referenceCasesText) {
+                    alert('请输入参考答案');
+                    return;
+                }
+
+                try {
+                    const referenceCases = JSON.parse(referenceCasesText);
+                    console.log("参考答案解析成功:", referenceCases);  // 2. 增加参考答案解析成功的调试输出
+
+                    // 添加评测过程中的错误处理
+                    try {
+                        const evaluation = evaluateTestCases(currentTestCases, referenceCases);
+                        console.log("评测完成:", evaluation);  // 3. 输出评测结果的调试信息
+                        displayEvaluationResultsInNewWindow(evaluation); // 修改为在新窗口中显示
+                    } catch (evaluationError) {
+                        console.error("评测过程中出错:", evaluationError);  // 4. 捕获并输出评测过程中可能的错误
+                        alert('评测过程中出错: ' + evaluationError.message);
+                    }
+                } catch (error) {
+                    alert('参考答案格式错误，请检查JSON格式');
+                    console.error('JSON解析错误:', error);  // 5. 捕获并输出参考答案格式错误的调试信息
+                }
+            });
+
+            
+            // 加载示例答案
+            loadSampleBtn.addEventListener('click', function() {
+                referenceCasesInput.value = JSON.stringify(sampleReferenceCases, null, 2);
+            });
+            
+            // 导入用例文件
+            importCasesBtn.addEventListener('click', function() {
+                fileInput.click();
+            });
+            
+            // 文件输入变化事件
+            fileInput.addEventListener('change', function(event) {
+                const file = event.target.files[0];
+                if (file) {
+                    importTestCasesFromFile(file);
+                }
+                // 清空文件输入，允许重复选择同一文件
+                event.target.value = '';
+            });
+            
+            // 导入用例文件的函数
+            function importTestCasesFromFile(file) {
+                const fileExtension = file.name.split('.').pop().toLowerCase();
+                
+                if (fileExtension === 'json') {
+                    importJSONFile(file);
+                } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+                    importExcelFile(file);
+                } else {
+                    alert('不支持的文件格式，请选择JSON或Excel文件');
+                }
+            }
+            
+            // 导入JSON文件
+            function importJSONFile(file) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    try {
+                        const content = e.target.result;
+                        const testCases = JSON.parse(content);
+                        
+                        // 验证JSON格式
+                        if (Array.isArray(testCases) && testCases.length > 0) {
+                            // 检查第一个元素是否包含必要的字段
+                            const firstCase = testCases[0];
+                            if (firstCase.title && firstCase.steps && firstCase.expectedResults) {
+                                referenceCasesInput.value = JSON.stringify(testCases, null, 2);
+                                alert(`成功导入 ${testCases.length} 个测试用例`);
+                            } else {
+                                throw new Error('JSON格式不正确，缺少必要字段');
+                            }
+                        } else {
+                            throw new Error('JSON格式不正确，应该是测试用例数组');
+                        }
+                    } catch (error) {
+                        alert('导入失败: ' + error.message);
+                        console.error('JSON导入错误:', error);
+                    }
+                };
+                
+                reader.onerror = function() {
+                    alert('文件读取失败');
+                };
+                
+                reader.readAsText(file);
+            }
+            
+            // 导入Excel文件
+            function importExcelFile(file) {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        
+                        // 获取第一个工作表
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        
+                        // 将工作表转换为JSON
+                        const jsonData = XLSX.utils.sheet_to_json(worksheet);
+                        
+                        if (jsonData.length === 0) {
+                            throw new Error('Excel文件中没有数据');
+                        }
+                        
+                        // 转换Excel数据为测试用例格式
+                        const testCases = convertExcelToTestCases(jsonData);
+                        referenceCasesInput.value = JSON.stringify(testCases, null, 2);
+                        alert(`成功导入 ${testCases.length} 个测试用例`);
+                        
+                    } catch (error) {
+                        alert('导入失败: ' + error.message);
+                        console.error('Excel导入错误:', error);
+                    }
+                };
+                
+                reader.onerror = function() {
+                    alert('文件读取失败');
+                };
+                
+                reader.readAsArrayBuffer(file);
+            }
+            
+            // 将Excel数据转换为测试用例格式
+            function convertExcelToTestCases(excelData) {
+                return excelData.map((row, index) => {
+                    // 尝试自动识别列名
+                    const module = row['模块'] || row['module'] || row['Module'] || '默认模块';
+                    const title = row['测试用例标题'] || row['title'] || row['Title'] || `用例${index + 1}`;
+                    
+                    // 处理前置条件（可能是字符串或数组）
+                    let preconditions = [];
+                    const preconditionsRaw = row['前置条件'] || row['preconditions'] || row['Preconditions'] || '';
+                    if (typeof preconditionsRaw === 'string') {
+                        preconditions = preconditionsRaw.split('\n').filter(item => item.trim());
+                    } else if (Array.isArray(preconditionsRaw)) {
+                        preconditions = preconditionsRaw;
+                    }
+                    
+                    // 处理操作步骤（可能是字符串或数组）
+                    let steps = [];
+                    const stepsRaw = row['操作步骤'] || row['steps'] || row['Steps'] || '';
+                    if (typeof stepsRaw === 'string') {
+                        steps = stepsRaw.split('\n').filter(item => item.trim());
+                    } else if (Array.isArray(stepsRaw)) {
+                        steps = stepsRaw;
+                    }
+                    
+                    // 处理预期结果（可能是字符串或数组）
+                    let expectedResults = [];
+                    const expectedResultsRaw = row['预期结果'] || row['expectedResults'] || row['ExpectedResults'] || '';
+                    if (typeof expectedResultsRaw === 'string') {
+                        expectedResults = expectedResultsRaw.split('\n').filter(item => item.trim());
+                    } else if (Array.isArray(expectedResultsRaw)) {
+                        expectedResults = expectedResultsRaw;
+                    }
+                    
+                    // 如果自动识别失败，尝试使用第一行的值
+                    if (preconditions.length === 0 && Object.keys(row).length > 0) {
+                        const keys = Object.keys(row);
+                        if (keys.length >= 3) {
+                            preconditions = [String(row[keys[2]])].filter(item => item && item !== 'undefined');
+                        }
+                        if (keys.length >= 4) {
+                            steps = [String(row[keys[3]])].filter(item => item && item !== 'undefined');
+                        }
+                        if (keys.length >= 5) {
+                            expectedResults = [String(row[keys[4]])].filter(item => item && item !== 'undefined');
+                        }
+                    }
+                    
+                    return {
+                        module: module,
+                        title: title,
+                        preconditions: preconditions.length > 0 ? preconditions : ['系统已部署并正常运行'],
+                        steps: steps.length > 0 ? steps : ['执行测试操作'],
+                        expectedResults: expectedResults.length > 0 ? expectedResults : ['验证预期结果']
+                    };
+                });
+            }
+            
+            // 导出为Excel文件
+            function exportToExcel(testCases) {
+                // 创建工作簿
+                const wb = XLSX.utils.book_new();
+                
+                // 按模块分组
+                const modules = {};
+                testCases.forEach(testCase => {
+                    if (!modules[testCase.module]) {
+                        modules[testCase.module] = [];
+                    }
+                    modules[testCase.module].push(testCase);
+                });
+                
+                // 为每个模块创建工作表
+                Object.keys(modules).forEach(moduleName => {
+                    const moduleTestCases = modules[moduleName];
+                    
+                    // 准备Excel数据
+                    const excelData = [
+                        ['模块', '测试用例标题', '前置条件', '操作步骤', '预期结果']
+                    ];
+                    
+                    moduleTestCases.forEach(testCase => {
+                        excelData.push([
+                            testCase.module,
+                            testCase.title,
+                            testCase.preconditions.join('\n'),
+                            testCase.steps.join('\n'),
+                            testCase.expectedResults.join('\n')
+                        ]);
+                    });
+                    
+                    // 创建工作表
+                    const ws = XLSX.utils.aoa_to_sheet(excelData);
+                    
+                    // 设置列宽
+                    const colWidths = [
+                        { wch: 15 }, // 模块
+                        { wch: 30 }, // 标题
+                        { wch: 40 }, // 前置条件
+                        { wch: 40 }, // 操作步骤
+                        { wch: 40 }  // 预期结果
+                    ];
+                    ws['!cols'] = colWidths;
+                    
+                    // 将工作表添加到工作簿
+                    XLSX.utils.book_append_sheet(wb, ws, moduleName.substring(0, 31)); // 工作表名称限制31个字符
+                });
+                
+                // 生成Excel文件并下载
+                const fileName = `测试用例_${new Date().toISOString().slice(0, 10)}.xlsx`;
+                XLSX.writeFile(wb, fileName);
+            }
+            
+            // 配置变更时更新
+            apiKeyInput.addEventListener('input', updateConfig);
+            modelNameInput.addEventListener('input', updateConfig);
+            endpointInput.addEventListener('input', updateConfig);
+            
+            // 评测测试用例 - 修复后的版本
+            function evaluateTestCases(generatedCases, referenceCases) {
+                console.log("开始评测，生成用例数量:", generatedCases.length, "参考答案数量:", referenceCases.length);  // 6. 增加生成用例和参考答案数量的调试输出
+
+                let coverage = 0;
+                let accuracy = 0;
+                let completeness = 0;
+                let redundancy = 0;
+
+                // 计算覆盖率
+                let matchedModules = new Set();
+                let matchedTitles = 0;
+
+                referenceCases.forEach(refCase => {
+                    const moduleMatch = generatedCases.some(genCase => 
+                        similarity(genCase.module, refCase.module) > 0.7
+                    );
+
+                    if (moduleMatch) {
+                        matchedModules.add(refCase.module);
+                    }
+
+                    const titleMatch = generatedCases.some(genCase => 
+                        similarity(genCase.title, refCase.title) > 0.6
+                    );
+
+                    if (titleMatch) {
+                        matchedTitles++;
+                    }
+                });
+
+                const uniqueRefModules = new Set(referenceCases.map(c => c.module)).size;
+                coverage = uniqueRefModules > 0 ? (matchedModules.size / uniqueRefModules) * 0.4 + 
+                                (matchedTitles / referenceCases.length) * 0.6 : 0;
+
+                console.log("覆盖率计算完成:", coverage);  // 7. 增加覆盖率计算后的调试输出
+
+                // 计算准确性
+                let totalAccuracy = 0;
+                let comparisons = [];
+
+                referenceCases.forEach(refCase => {
+                    let bestMatch = { case: null, score: 0 };
+
+                    generatedCases.forEach(genCase => {
+                        const moduleScore = similarity(genCase.module, refCase.module);
+                        const titleScore = similarity(genCase.title, refCase.title);
+                        const stepsScore = calculateListSimilarity(genCase.steps, refCase.steps);
+                        const resultsScore = calculateListSimilarity(genCase.expectedResults, refCase.expectedResults);
+
+                        const totalScore = moduleScore * 0.2 + titleScore * 0.3 + stepsScore * 0.3 + resultsScore * 0.2;
+
+                        if (totalScore > bestMatch.score) {
+                            bestMatch = { case: genCase, score: totalScore };
+                        }
+                    });
+
+                    totalAccuracy += bestMatch.score;
+                    comparisons.push({
+                        reference: refCase,
+                        generated: bestMatch.case,
+                        score: bestMatch.score,
+                        matchLevel: bestMatch.score > 0.7 ? 'yes' : (bestMatch.score > 0.4 ? 'partial' : 'no')
+                    });
+                });
+
+                accuracy = referenceCases.length > 0 ? totalAccuracy / referenceCases.length : 0;
+                console.log("准确性计算完成:", accuracy);  // 8. 增加准确性计算后的调试输出
+
+                // 计算完整性
+                let completenessScore = 0;
+                generatedCases.forEach(genCase => {
+                    let caseScore = 0;
+                    if (genCase.title && genCase.title.trim() !== '') caseScore += 0.3;
+                    if (genCase.steps && genCase.steps.length > 0) caseScore += 0.3;
+                    if (genCase.expectedResults && genCase.expectedResults.length > 0) caseScore += 0.4;
+                    completenessScore += caseScore;
+                });
+                completeness = generatedCases.length > 0 ? completenessScore / generatedCases.length : 0;
+                console.log("完整性计算完成:", completeness);  // 12. 增加完整性计算后的调试输出
+
+                // 计算冗余度
+                let similarityCount = 0;
+                let totalComparisons = 0;
+
+                for (let i = 0; i < generatedCases.length; i++) {
+                    for (let j = i + 1; j < generatedCases.length; j++) {
+                        const sim = similarity(generatedCases[i].title, generatedCases[j].title);
+                        if (sim > 0.8) {
+                            similarityCount++;
+                        }
+                        totalComparisons++;
+                    }
+                }
+
+                redundancy = totalComparisons > 0 ? similarityCount / totalComparisons : 0;
+                console.log("冗余度计算完成:", redundancy);  // 9. 增加冗余度计算后的调试输出
+
+                const overallScore = coverage * 0.4 + accuracy * 0.3 + completeness * 0.2 + (1 - redundancy) * 0.1;
+                console.log("总体得分计算完成:", overallScore);  // 10. 输出总体得分计算的调试信息
+
+                const suggestions = generateImprovementSuggestions(coverage, accuracy, completeness, redundancy, comparisons);
+                console.log("改进建议生成完成");  // 11. 输出改进建议生成的调试信息
+
+                return {
+                    coverage,
+                    accuracy,
+                    completeness,
+                    redundancy,
+                    overallScore,
+                    comparisons,
+                    suggestions
+                };
+            }
+
+            
+            // 计算两个字符串的相似度（0-1）
+            function similarity(s1, s2) {
+                if (!s1 || !s2) return 0;
+                
+                s1 = s1.toLowerCase();
+                s2 = s2.toLowerCase();
+                
+                // 简单实现：使用编辑距离的变体
+                const longer = s1.length > s2.length ? s1 : s2;
+                const shorter = s1.length > s2.length ? s2 : s1;
+                
+                if (longer.length === 0) return 1.0;
+                
+                // 如果完全包含，给予较高分数
+                if (longer.includes(shorter)) return 0.9;
+                
+                // 计算编辑距离
+                const distance = editDistance(s1, s2);
+                return 1 - distance / Math.max(s1.length, s2.length);
+            }
+            
+            // 计算编辑距离
+            function editDistance(s1, s2) {
+                const m = s1.length;
+                const n = s2.length;
+                
+                // 创建二维数组
+                const dp = Array(m + 1).fill(null).map(() => Array(n + 1).fill(0));
+                
+                // 初始化边界条件
+                for (let i = 0; i <= m; i++) {
+                    dp[i][0] = i;
+                }
+                
+                for (let j = 0; j <= n; j++) {
+                    dp[0][j] = j;
+                }
+                
+                // 填充DP表
+                for (let i = 1; i <= m; i++) {
+                    for (let j = 1; j <= n; j++) {
+                        if (s1[i - 1] === s2[j - 1]) {
+                            dp[i][j] = dp[i - 1][j - 1];
+                        } else {
+                            dp[i][j] = Math.min(
+                                dp[i - 1][j] + 1, // 删除
+                                dp[i][j - 1] + 1, // 插入
+                                dp[i - 1][j - 1] + 1 // 替换
+                            );
+                        }
+                    }
+                }
+                
+                return dp[m][n];
+            }
+            
+            // 计算两个列表的相似度
+            function calculateListSimilarity(list1, list2) {
+                if (!list1 || !list2 || list1.length === 0 || list2.length === 0) return 0;
+                
+                let totalSimilarity = 0;
+                let matches = 0;
+                
+                list1.forEach(item1 => {
+                    let bestMatch = 0;
+                    list2.forEach(item2 => {
+                        const sim = similarity(item1, item2);
+                        if (sim > bestMatch) {
+                            bestMatch = sim;
+                        }
+                    });
+                    totalSimilarity += bestMatch;
+                    if (bestMatch > 0.6) matches++;
+                });
+                
+                // 考虑匹配数量和匹配质量
+                const coverage = matches / Math.max(list1.length, list2.length);
+                const quality = totalSimilarity / list1.length;
+                
+                return (coverage + quality) / 2;
+            }
+            
+            // 生成改进建议
+            function generateImprovementSuggestions(coverage, accuracy, completeness, redundancy, comparisons) {
+                const suggestions = [];
+                
+                if (coverage < 0.7) {
+                    suggestions.push("增加测试用例的覆盖范围，确保覆盖PRD中的所有功能模块");
+                }
+                
+                if (accuracy < 0.7) {
+                    suggestions.push("提高测试用例的准确性，确保步骤和预期结果与参考答案一致");
+                }
+                
+                if (completeness < 0.8) {
+                    suggestions.push("完善测试用例结构，确保每个用例都包含标题、前置条件、操作步骤和预期结果");
+                }
+                
+                if (redundancy > 0.3) {
+                    suggestions.push("减少重复或相似的测试用例，提高测试效率");
+                }
+                
+                // 基于具体比较结果给出建议
+                const lowScoreComparisons = comparisons.filter(c => c.score < 0.5);
+                if (lowScoreComparisons.length > 0) {
+                    const modules = [...new Set(lowScoreComparisons.map(c => c.reference.module))];
+                    suggestions.push(`重点关注以下模块的测试用例质量: ${modules.join(', ')}`);
+                }
+                
+                if (suggestions.length === 0) {
+                    suggestions.push("测试用例质量较高，继续保持！可以考虑增加边界条件和异常场景的测试用例");
+                }
+                
+                return suggestions;
+            }
+            
+            // 显示评测结果 - 在新窗口中显示
+            function displayEvaluationResultsInNewWindow(evaluation) {
+                console.log("开始显示评测结果");
+                const { coverage, accuracy, completeness, redundancy, overallScore, comparisons, suggestions } = evaluation;
+                
+                // 创建新窗口
+                const evaluationWindow = window.open('', '_blank', 'width=1100,height=850,scrollbars=yes,resizable=yes');
+                
+                // 构建评测结果HTML
+                let html = `
+                <!DOCTYPE html>
+                <html lang="zh-CN">
+                <head>
+                    <meta charset="UTF-8">
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                    <title>测试用例评测结果</title>
+                    <style>
+                        body {
+                            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+                            line-height: 1.6;
+                            color: #333;
+                            background-color: #f5f7fa;
+                            padding: 20px;
+                        }
+                        .container {
+                            max-width: 1200px;
+                            margin: 0 auto;
+                            background: white;
+                            border-radius: 10px;
+                            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+                            overflow: hidden;
+                            padding: 30px;
+                        }
+                        header {
+                            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                            color: white;
+                            padding: 20px;
+                            text-align: center;
+                            margin-bottom: 20px;
+                            border-radius: 10px;
+                        }
+                        h1 {
+                            font-size: 2rem;
+                            margin-bottom: 10px;
+                        }
+                        .section-title {
+                            font-size: 1.5rem;
+                            margin-bottom: 20px;
+                            color: #444;
+                            padding-bottom: 10px;
+                            border-bottom: 2px solid #667eea;
+                        }
+                        .evaluation-metrics {
+                            display: flex;
+                            justify-content: space-between;
+                            flex-wrap: wrap;
+                            margin-bottom: 15px;
+                        }
+                        .metric {
+                            flex: 1;
+                            min-width: 150px;
+                            text-align: center;
+                            padding: 10px;
+                            margin: 5px;
+                            background: #f1f8ff;
+                            border-radius: 5px;
+                            position: relative;
+                        }
+                        .metric-value {
+                            font-size: 1.5rem;
+                            font-weight: bold;
+                            color: #667eea;
+                        }
+                        .metric-label {
+                            font-size: 0.9rem;
+                            color: #666;
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                        }
+                        .metric-bar {
+                            height: 8px;
+                            background: #e9ecef;
+                            border-radius: 4px;
+                            margin-top: 5px;
+                            overflow: hidden;
+                        }
+                        .metric-fill {
+                            height: 100%;
+                            background: #667eea;
+                            border-radius: 4px;
+                        }
+                        .help-icon {
+                            display: inline-block;
+                            width: 16px;
+                            height: 16px;
+                            background-color: #6c757d;
+                            color: white;
+                            border-radius: 50%;
+                            text-align: center;
+                            line-height: 16px;
+                            font-size: 12px;
+                            margin-left: 5px;
+                            cursor: help;
+                            position: relative;
+                        }
+                        .tooltip {
+                            visibility: hidden;
+                            width: 280px;
+                            background-color: #333;
+                            color: #fff;
+                            text-align: left;
+                            border-radius: 6px;
+                            padding: 10px;
+                            position: absolute;
+                            z-index: 1;
+                            bottom: 125%;
+                            left: 50%;
+                            margin-left: -140px;
+                            opacity: 0;
+                            transition: opacity 0.3s;
+                            font-size: 0.8rem;
+                            line-height: 1.4;
+                            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+                        }
+                        .tooltip::after {
+                            content: "";
+                            position: absolute;
+                            top: 100%;
+                            left: 50%;
+                            margin-left: -5px;
+                            border-width: 5px;
+                            border-style: solid;
+                            border-color: #333 transparent transparent transparent;
+                        }
+                        .help-icon:hover .tooltip {
+                            visibility: visible;
+                            opacity: 1;
+                        }
+                        .improvement-suggestions {
+                            margin-top: 15px;
+                            padding: 10px;
+                            background: #fff3cd;
+                            border: 1px solid #ffeaa7;
+                            border-radius: 5px;
+                        }
+                        .improvement-suggestions h5 {
+                            margin-bottom: 8px;
+                            color: #856404;
+                        }
+                        .improvement-suggestions ul {
+                            margin: 0;
+                            padding-left: 20px;
+                        }
+                        .improvement-suggestions li {
+                            margin-bottom: 5px;
+                        }
+                        .comparison-table {
+                            width: 100%;
+                            border-collapse: collapse;
+                            margin-top: 15px;
+                            font-size: 0.9rem;
+                        }
+                        .comparison-table th, .comparison-table td {
+                            border: 1px solid #dee2e6;
+                            padding: 8px 12px;
+                            text-align: left;
+                        }
+                        .comparison-table th {
+                            background-color: #f8f9fa;
+                        }
+                        .comparison-table .match-yes {
+                            background-color: #d4edda;
+                        }
+                        .comparison-table .match-partial {
+                            background-color: #fff3cd;
+                        }
+                        .comparison-table .match-no {
+                            background-color: #f8d7da;
+                        }
+                        .table-container {
+                            overflow-x: auto;
+                            width: 100%;
+                        }
+                        .explanation-section {
+                            margin-top: 20px;
+                            padding: 15px;
+                            background: #f8f9fa;
+                            border-radius: 5px;
+                            border: 1px solid #e9ecef;
+                        }
+                        .explanation-section h4 {
+                            margin-bottom: 10px;
+                            color: #495057;
+                        }
+                    </style>
+                </head>
+                <body>
+                    <div class="container">
+                        <header>
+                            <h1>测试用例评测结果</h1>
+                            <p>基于参考答案对生成测试用例的全面评估</p>
+                        </header>
+                        
+                        <h3 class="section-title">评测指标</h3>
+                        <div class="evaluation-metrics">
+                            <div class="metric">
+                                <div class="metric-value">${(overallScore * 100).toFixed(1)}%</div>
+                                <div class="metric-label">
+                                    总体得分
+                                    <div class="help-icon">?
+                                        <div class="tooltip">
+                                            <strong>总体得分计算方式：</strong><br>
+                                            覆盖率 × 40% + 准确性 × 30% + 完整性 × 20% + (1 - 冗余度) × 10%<br><br>
+                                            该指标综合评估测试用例的整体质量，权重分配考虑了各指标的重要性。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="metric-bar">
+                                    <div class="metric-fill" style="width: ${overallScore * 100}%"></div>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">${(coverage * 100).toFixed(1)}%</div>
+                                <div class="metric-label">
+                                    覆盖率
+                                    <div class="help-icon">?
+                                        <div class="tooltip">
+                                            <strong>覆盖率计算方式：</strong><br>
+                                            模块覆盖率 × 40% + 用例标题覆盖率 × 60%<br><br>
+                                            <strong>模块覆盖率：</strong>参考答案中匹配到的模块数 / 参考答案总模块数<br>
+                                            <strong>用例标题覆盖率：</strong>参考答案中匹配到的用例标题数 / 参考答案总用例数<br><br>
+                                            该指标衡量生成用例对参考答案功能模块和用例的覆盖程度。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="metric-bar">
+                                    <div class="metric-fill" style="width: ${coverage * 100}%"></div>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">${(accuracy * 100).toFixed(1)}%</div>
+                                <div class="metric-label">
+                                    准确性
+                                    <div class="help-icon">?
+                                        <div class="tooltip">
+                                            <strong>准确性计算方式：</strong><br>
+                                            对每个参考答案用例，找到最匹配的生成用例，计算相似度平均值<br><br>
+                                            <strong>相似度计算：</strong><br>
+                                            模块相似度 × 20% + 标题相似度 × 30% + 步骤相似度 × 30% + 预期结果相似度 × 20%<br><br>
+                                            该指标衡量生成用例与参考答案在内容细节上的匹配程度。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="metric-bar">
+                                    <div class="metric-fill" style="width: ${accuracy * 100}%"></div>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">${(completeness * 100).toFixed(1)}%</div>
+                                <div class="metric-label">
+                                    完整性
+                                    <div class="help-icon">?
+                                        <div class="tooltip">
+                                            <strong>完整性计算方式：</strong><br>
+                                            对每个生成用例，检查其结构完整性并计算平均值<br><br>
+                                            <strong>完整性评分：</strong><br>
+                                            标题完整性 × 30% + 步骤完整性 × 30% + 预期结果完整性 × 40%<br><br>
+                                            该指标衡量生成用例是否包含所有必要的组成部分，确保用例可直接执行。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="metric-bar">
+                                    <div class="metric-fill" style="width: ${completeness * 100}%"></div>
+                                </div>
+                            </div>
+                            <div class="metric">
+                                <div class="metric-value">${(redundancy * 100).toFixed(1)}%</div>
+                                <div class="metric-label">
+                                    冗余度
+                                    <div class="help-icon">?
+                                        <div class="tooltip">
+                                            <strong>冗余度计算方式：</strong><br>
+                                            相似用例对数 / 总比较对数<br><br>
+                                            <strong>相似用例判断：</strong><br>
+                                            当两个用例的标题相似度超过80%时，视为相似用例<br><br>
+                                            该指标衡量生成用例中重复或高度相似用例的比例，值越低表示用例集越精炼。
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="metric-bar">
+                                    <div class="metric-fill" style="width: ${redundancy * 100}%"></div>
+                                </div>
+                            </div>
+                        </div>
+                `;
+                
+                // 详细对比部分
+                if (comparisons && comparisons.length > 0) {
+                    html += `
+                        <h3 class="section-title">详细对比</h3>
+                        <div class="table-container">
+                            <table class="comparison-table">
+                                <thead>
+                                    <tr>
+                                        <th>参考答案模块</th>
+                                        <th>参考答案标题</th>
+                                        <th>生成用例模块</th>
+                                        <th>生成用例标题</th>
+                                        <th>匹配度</th>
+                                        <th>匹配级别</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+
+                    comparisons.forEach(comparison => {
+                        const ref = comparison.reference;
+                        const gen = comparison.generated;
+                        const matchClass = `match-${comparison.matchLevel}`;
+                        
+                        html += `
+                            <tr class="${matchClass}">
+                                <td>${ref.module}</td>
+                                <td>${ref.title}</td>
+                                <td>${gen ? gen.module : '无匹配'}</td>
+                                <td>${gen ? gen.title : '无匹配'}</td>
+                                <td>${(comparison.score * 100).toFixed(1)}%</td>
+                                <td>${comparison.matchLevel === 'yes' ? '高' : (comparison.matchLevel === 'partial' ? '中' : '低')}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                }
+                
+                // 改进建议部分
+                if (suggestions && suggestions.length > 0) {
+                    html += `
+                        <h3 class="section-title">改进建议</h3>
+                        <div class="improvement-suggestions">
+                            <ul>
+                    `;
+                    
+                    suggestions.forEach(suggestion => {
+                        html += `<li>${suggestion}</li>`;
+                    });
+                    
+                    html += `
+                            </ul>
+                        </div>
+                    `;
+                }
+
+                // 添加指标说明部分
+                html += `
+                    <div class="explanation-section">
+                        <h4>评测指标说明</h4>
+                        <p><strong>总体得分</strong>：综合评估测试用例质量的加权平均值，反映整体表现。</p>
+                        <p><strong>覆盖率</strong>：衡量生成用例对参考答案功能模块和用例的覆盖程度，越高表示覆盖越全面。</p>
+                        <p><strong>准确性</strong>：评估生成用例与参考答案在内容细节上的匹配程度，越高表示越准确。</p>
+                        <p><strong>完整性</strong>：检查生成用例是否包含所有必要的组成部分，确保用例可直接执行。</p>
+                        <p><strong>冗余度</strong>：检测生成用例中重复或高度相似用例的比例，越低表示用例集越精炼。</p>
+                    </div>
+                `;
+
+                // 关闭HTML
+                html += `
+                    </div>
+                </body>
+                </html>
+                `;
+
+                // 写入新窗口
+                evaluationWindow.document.write(html);
+                evaluationWindow.document.close();
+                
+                console.log("评测结果显示完成");
+            }
+            
+            // 解析PRD并生成测试用例的函数
+            async function parsePRDAndGenerateTestCases(prdContent) {
+                updateConfig();
+                
+                // 构建优化后的提示词
+                const prompt = buildOptimizedPrompt(prdContent);
+                
+                showDebugInfo("发送的提示词", prompt);
+                
+                // 调用火山引擎大模型
+                const testCases = await callVolcanoLLM(prompt);
+                
+                return testCases;
+            }
+            
+            // 构建优化提示词 - 使用新的专业提示词
+            function buildOptimizedPrompt(prdContent) {
+                return `你是一名专业的QA测试工程师，核心任务是根据提供的产品需求文档（PRD）生成结构化、可直接执行的测试用例。
+核心约束：生成的测试用例必须100%依据PRD内容，不得添加未提及的功能或推测；需全面覆盖PRD中的所有功能点、交互逻辑、校验规则及边界条件，确保无遗漏。
+
+产品需求文档（PRD）如下：
+"""
+${prdContent}
+"""
+
+每个测试用例必须包含以下四个核心要素，且格式固定为：
+- 标题：简洁描述测试场景
+- 前置条件：执行测试前的环境、数据或状态要求
+- 操作步骤：清晰、可复现的操作流程（含具体输入数据）
+- 预期结果：每步对应可验证的结果
+
+在设计测试用例时，请遵循以下原则：
+1. 需覆盖所有正向、反向、异常场景
+2. 运用边界值分析、等价类划分、错误推测等方法
+3. 仅保留最具代表性的用例，避免重复
+4. 操作步骤需包含具体输入数据（如"输入密码'1234@Qda'）
+5. 确保用例清晰无歧义，可直接执行
+
+参考示例（需严格模仿格式，但内容需贴合PRD实际需求）：
+标题：用户登录功能验证（正确账号密码）
+前置条件：1. 系统已部署并正常运行；2. 存在有效的测试账号16651666666/1234abcd
+操作步骤：1. 打开登录页面；2. 输入账号16651666666；3. 输入密码123456abcd；4. 点击"登录"按钮
+预期结果：1. 页面跳转到系统首页；2. 右上角显示当前登录用户名"16651666666"
+
+用例标题可以严格按照下面的：
+用户登录成功（非首次登录）
+用户登录成功（首次登录）
+账号输入框清空功能验证
+密码输入框显示与交互验证
+密码输入框清空功能验证
+验证码刷新功能验证
+验证码有效期过期场景
+账号为空时登录
+密码为空时登录
+验证码为空时登录
+账号错误时登录
+密码错误时登录
+验证码错误时登录
+输入框获取焦点样式变化验证
+找回密码按钮功能验证
+重置初始密码成功
+新密码不符合类型规则（仅数字类型）
+新密码不符合类型规则（仅小写字母类型）
+新密码不符合类型规则（仅大写字母类型）
+新密码不符合类型规则（仅特殊符号类型）
+新密码不符合长度规则（长度不足，7位）
+新密码不符合长度规则（长度过长，11位）
+新密码和确认密码不匹配
+验证码为空时提交
+验证码错误时提交
+验证码过期时提交
+获取验证码按钮倒计时功能验证
+新密码输入框明文查看功能验证
+新密码输入框清空功能验证
+确认密码输入框交互功能验证
+输入框焦点样式验证
+取消按钮功能验证
+找回密码成功
+新密码和确认密码不匹配
+验证码错误时提交
+获取验证码按钮功能验证
+新密码输入框交互功能验证
+取消按钮功能验证
+修改密码成功
+原密码错误时修改
+新密码和确认密码不匹配
+验证码错误时提交
+获取验证码按钮功能验证
+原密码输入框交互功能验证
+取消按钮功能验证
+
+请根据提供的PRD生成全面、可直接执行的测试用例。
+
+请严格按照以下JSON格式输出，不要包含任何其他文字说明：
+
+{
+  "testCases": [
+    {
+      "module": "业务模块名称",
+      "title": "测试用例标题",
+      "preconditions": ["前提条件1", "前提条件2"],
+      "steps": ["步骤1", "步骤2", "步骤3"],
+      "expectedResults": ["预期结果1", "预期结果2"]
+    }
+  ]
+}
+
+现在开始生成测试用例。`;
+            }
+            
+            // 调用火山引擎大模型API - 改进版本
+            async function callVolcanoLLM(prompt, maxTokens = 4000, isTest = false) {
+                // 火山方舟ARK端点使用不同的API路径
+                const apiUrl = `${volcanoConfig.endpoint}/api/v3/chat/completions`;
+                
+                showDebugInfo("API请求URL", apiUrl);
+                showDebugInfo("请求参数", {
+                    model: volcanoConfig.model,
+                    max_tokens: maxTokens,
+                    temperature: 0.3
+                });
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${volcanoConfig.apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: volcanoConfig.model,
+                        messages: [
+                            {
+                                role: "user",
+                                content: prompt
+                            }
+                        ],
+                        temperature: 0.3,
+                        max_tokens: maxTokens
+                    })
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    showDebugInfo("API错误响应", errorText);
+                    throw new Error(`API请求失败: ${response.status} - ${errorText}`);
+                }
+
+                const data = await response.json();
+                showDebugInfo("API原始响应", data);
+                
+                if (!data.choices || !data.choices[0] || !data.choices[0].message) {
+                    throw new Error("API响应格式错误：缺少choices或message字段");
+                }
+                
+                const content = data.choices[0].message.content;
+                showDebugInfo("模型返回内容", content);
+                
+                // 如果是测试连接，直接返回内容
+                if (isTest) {
+                    return content;
+                }
+                
+                // 解析JSON响应 - 改进的解析逻辑
+                try {
+                    // 首先尝试直接解析
+                    const result = JSON.parse(content);
+                    if (result.testCases && Array.isArray(result.testCases)) {
+                        return result.testCases;
+                    } else {
+                        throw new Error("响应中未找到testCases数组");
+                    }
+                } catch (parseError) {
+                    console.error("直接JSON解析失败:", parseError);
+                    
+                    // 尝试清理内容并重新解析
+                    let cleanedContent = content.trim();
+                    
+                    // 移除可能的前后标记
+                    cleanedContent = cleanedContent.replace(/^```json\s*/, '');
+                    cleanedContent = cleanedContent.replace(/\s*```$/, '');
+                    cleanedContent = cleanedContent.replace(/^JSON:\s*/, '');
+                    
+                    showDebugInfo("清理后内容", cleanedContent);
+                    
+                    try {
+                        const result = JSON.parse(cleanedContent);
+                        if (result.testCases && Array.isArray(result.testCases)) {
+                            return result.testCases;
+                        }
+                    } catch (secondParseError) {
+                        console.error("第二次JSON解析失败:", secondParseError);
+                    }
+                    
+                    // 尝试从文本中提取JSON对象
+                    const jsonMatch = cleanedContent.match(/\{[\s\S]*\}/);
+                    if (jsonMatch) {
+                        try {
+                            const parsed = JSON.parse(jsonMatch[0]);
+                            if (parsed.testCases && Array.isArray(parsed.testCases)) {
+                                return parsed.testCases;
+                            }
+                        } catch (extractError) {
+                            console.error("提取JSON解析失败:", extractError);
+                        }
+                    }
+                    
+                    // 如果所有解析都失败，但内容看起来有效，尝试手动构造
+                    if (content.includes('title') && content.includes('steps')) {
+                        showDebugInfo("尝试手动解析", "内容包含测试用例关键词");
+                        // 这里可以添加更复杂的手动解析逻辑
+                    }
+                    
+                    throw new Error(`无法解析模型响应为有效的测试用例。原始内容：${content.substring(0, 200)}...`);
+                }
+            }
+            
+            // 降级生成方案
+            function fallbackTestCaseGeneration(prdContent) {
+                console.log("使用降级方案生成测试用例");
+                const testCases = [];
+                
+                // 简单的关键词触发规则
+                if (prdContent.includes('登录') || prdContent.includes('login')) {
+                    testCases.push({
+                        module: "用户登录",
+                        title: "用户登录功能验证（正确账号密码）",
+                        preconditions: [
+                            "系统已部署并正常运行",
+                            "存在有效的测试账号16651666666/1234abcd"
+                        ],
+                        steps: [
+                            "打开登录页面",
+                            "输入账号16651666666",
+                            "输入密码1234abcd",
+                            "点击登录按钮"
+                        ],
+                        expectedResults: [
+                            "页面跳转到系统首页",
+                            "右上角显示当前登录用户名16651666666"
+                        ]
+                    });
+                    
+                    testCases.push({
+                        module: "用户登录",
+                        title: "用户登录功能验证（错误密码）",
+                        preconditions: [
+                            "系统已部署并正常运行",
+                            "存在有效的测试账号16651666666/dcba4321"
+                        ],
+                        steps: [
+                            "打开登录页面", 
+                            "输入账号tes16651666666",
+                            "输入错误密码dcba4321",
+                            "点击登录按钮"
+                        ],
+                        expectedResults: [
+                            "登录失败",
+                            "系统显示错误提示信息：用户名或密码错误"
+                        ]
+                    });
+                    
+                    if (prdContent.includes('锁定') || prdContent.includes('锁定')) {
+                        testCases.push({
+                            module: "用户登录",
+                            title: "用户登录功能验证（账户锁定）",
+                            preconditions: [
+                                "系统已部署并正常运行",
+                                "存在有效的测试账号16651666666/1234abcd"
+                            ],
+                            steps: [
+                                "连续5次输入错误的密码尝试登录"
+                            ],
+                            expectedResults: [
+                                "第5次登录失败后账户被锁定",
+                                "系统显示账户锁定信息",
+                                "在30分钟内无法再次尝试登录"
+                            ]
+                        });
+                    }
+                }
+                
+                if (prdContent.includes('注册') || prdContent.includes('register')) {
+                    testCases.push({
+                        module: "用户注册",
+                        title: "用户注册功能验证（成功注册）",
+                        preconditions: [
+                            "系统已部署并正常运行",
+                            "用户未注册"
+                        ],
+                        steps: [
+                            "打开注册页面",
+                            "输入唯一的用户名testuser",
+                            "输入符合要求的密码Test123456",
+                            "确认密码Test123456",
+                            "输入有效的邮箱地址test@example.com",
+                            "点击注册按钮"
+                        ],
+                        expectedResults: [
+                            "注册成功",
+                            "系统显示成功消息",
+                            "用户自动登录或跳转到登录页面"
+                        ]
+                    });
+                    
+                    testCases.push({
+                        module: "用户注册",
+                        title: "用户注册功能验证（用户名已存在）",
+                        preconditions: [
+                            "系统已部署并正常运行",
+                            "系统中已存在用户名testuser"
+                        ],
+                        steps: [
+                            "打开注册页面",
+                            "输入已存在的用户名testuser",
+                            "输入符合要求的密码Test123456",
+                            "确认密码Test123456",
+                            "输入有效的邮箱地址test@example.com",
+                            "点击注册按钮"
+                        ],
+                        expectedResults: [
+                            "注册失败",
+                            "系统显示用户名已存在的错误信息"
+                        ]
+                    });
+                }
+                
+                if (prdContent.includes('搜索') || prdContent.includes('search')) {
+                    testCases.push({
+                        module: "商品搜索",
+                        title: "商品搜索功能验证（关键词搜索）",
+                        preconditions: [
+                            "系统已部署并正常运行",
+                            "系统中有商品数据"
+                        ],
+                        steps: [
+                            "打开搜索页面",
+                            "输入商品关键词手机",
+                            "点击搜索按钮"
+                        ],
+                        expectedResults: [
+                            "显示相关商品列表",
+                            "搜索结果按照相关性排序"
+                        ]
+                    });
+                    
+                    testCases.push({
+                        module: "商品搜索",
+                        title: "商品搜索功能验证（无结果搜索）",
+                        preconditions: [
+                            "系统已部署并正常运行",
+                            "系统中没有匹配的商品"
+                        ],
+                        steps: [
+                            "打开搜索页面",
+                            "输入不存在的商品关键词asdfghjkl",
+                            "点击搜索按钮"
+                        ],
+                        expectedResults: [
+                            "显示无结果提示",
+                            "显示友好的提示信息"
+                        ]
+                    });
+                }
+                
+                return testCases.length > 0 ? testCases : generateDefaultTestCases();
+            }
+            
+            // 生成默认测试用例
+            function generateDefaultTestCases() {
+                return [
+                    {
+                        module: "基本功能",
+                        title: "系统基本功能验证",
+                        preconditions: ["系统已部署并正常运行"],
+                        steps: ["打开应用"],
+                        expectedResults: ["应用正常加载"]
+                    },
+                    {
+                        module: "数据输入",
+                        title: "数据输入验证测试",
+                        preconditions: ["系统处于初始状态"],
+                        steps: ["输入测试数据", "提交数据"],
+                        expectedResults: ["系统正确处理输入"]
+                    },
+                    {
+                        module: "错误处理",
+                        title: "系统错误处理测试",
+                        preconditions: ["系统处于初始状态"],
+                        steps: ["执行异常操作"],
+                        expectedResults: ["系统显示适当的错误信息"]
+                    }
+                ];
+            }
+            
+            // 显示测试用例 - 优化后的表格形式
+            function displayTestCases(testCases) {
+                if (testCases.length === 0) {
+                    testCasesContainer.innerHTML = '<div class="placeholder">未生成测试用例，请检查PRD格式</div>';
+                    statsContainer.style.display = 'none';
+                    return;
+                }
+                
+                // 按模块分组
+                const modules = {};
+                testCases.forEach(testCase => {
+                    if (!modules[testCase.module]) {
+                        modules[testCase.module] = [];
+                    }
+                    modules[testCase.module].push(testCase);
+                });
+                
+                // 生成统计信息
+                const totalCases = testCases.length;
+                const totalModules = Object.keys(modules).length;
+                
+                statsContainer.innerHTML = `
+                    <div class="stats">
+                        <div class="stat-item">
+                            <div class="stat-value">${totalModules}</div>
+                            <div class="stat-label">业务模块</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-value">${totalCases}</div>
+                            <div class="stat-label">测试用例</div>
+                        </div>
+                    </div>
+                `;
+                statsContainer.style.display = 'block';
+                
+                // 生成表格HTML
+                let html = '<div class="test-cases-container">';
+                
+                for (const moduleName in modules) {
+                    const moduleTestCases = modules[moduleName];
+                    
+                    html += `
+                    <div class="module-section">
+                        <div class="module-header">
+                            <span>${moduleName}</span>
+                            <span class="module-count">${moduleTestCases.length} 个测试用例</span>
+                        </div>
+                        <div class="table-container">
+                            <table class="test-cases-table">
+                                <thead>
+                                    <tr>
+                                        <th width="5%">ID</th>
+                                        <th width="20%">测试用例标题</th>
+                                        <th width="25%">前置条件</th>
+                                        <th width="25%">操作步骤</th>
+                                        <th width="25%">预期结果</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    moduleTestCases.forEach((testCase, index) => {
+                        html += `
+                        <tr>
+                            <td class="test-case-id">${index + 1}</td>
+                            <td class="test-case-title">${testCase.title}</td>
+                            <td class="preconditions-cell">
+                                <ul class="preconditions-list">
+                                    ${testCase.preconditions.map(precondition => `<li>${precondition}</li>`).join('')}
+                                </ul>
+                            </td>
+                            <td class="steps-cell">
+                                <ol class="steps-list">
+                                    ${testCase.steps.map(step => `<li>${step}</li>`).join('')}
+                                </ol>
+                            </td>
+                            <td class="expected-results-cell">
+                                <ul class="expected-results-list">
+                                    ${testCase.expectedResults.map(result => `<li>${result}</li>`).join('')}
+                                </ul>
+                            </td>
+                        </tr>
+                        `;
+                    });
+                    
+                    html += `
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    `;
+                }
+                
+                html += '</div>';
+                testCasesContainer.innerHTML = html;
+            }
+        });
+    </script>
+</body>
+</html>
